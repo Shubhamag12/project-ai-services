@@ -11,8 +11,11 @@ metadata:
     # Model responses can stream for a long time.
     haproxy.router.openshift.io/timeout: 1h
 spec:
-  # No host: the cluster assigns one. The worker reads it back before it registers, and the control
-  # plane puts it in the worker certificate and dials it (passthrough routing is SNI based).
+  # No host: the cluster assigns <worker name>-caddy.<ingress domain> from this subdomain, so it is
+  # unique per worker. The worker reads it back before it registers, and the control plane puts it in
+  # the worker certificate and dials it (passthrough routing is SNI based). The gateway rejects a
+  # host without this prefix.
+  subdomain: {{ lower (required "worker.name is required when caddy.enabled is true" .Values.worker.name) }}-caddy
   port:
     targetPort: ingress
   to:

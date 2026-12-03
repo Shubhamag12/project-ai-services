@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,5 +81,13 @@ func TestTokenStore_MultipleWorkers(t *testing.T) {
 	}
 	if nameB != "worker-b" {
 		t.Errorf("expected worker-b, got %q", nameB)
+	}
+}
+
+func TestTokenStore_TokenCarriesName(t *testing.T) {
+	token := NewTokenStore().IssueToken("worker-a")
+
+	if !strings.HasPrefix(token, "worker-a.") {
+		t.Fatalf("token %q does not start with the worker name", token)
 	}
 }

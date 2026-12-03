@@ -207,6 +207,15 @@ func (g *Gateway) Register(ctx context.Context, req *workerpb.RegisterRequest) (
 		return nil, status.Errorf(codes.InvalidArgument, "clusterHost %q is not a valid worker Route host: it must be a fully qualified name and not a control-plane host", host)
 	}
 
+	// The host must start with this worker's name (from the token), so hosts stay unique per worker
+	// even on clusters that share an ingress domain.
+	hostPrefix := strings.ToLower(workerName) + workerconstants.OpenShiftRouteSubdomainSuffix + "."
+	if host := req.GetMetadata()[workerconstants.MetaKeyClusterHost]; runtimeType == types.RuntimeTypeOpenShift && host != "" && !strings.HasPrefix(strings.ToLower(host), hostPrefix) {
+		logger.WarningfCtx(ctx, "WorkerGateway: registration rejected for worker=%s: clusterHost %q does not start with %q", workerName, host, hostPrefix)
+
+		return nil, status.Errorf(codes.InvalidArgument, "clusterHost %q must start with %q: the cluster did not honor the requested Route subdomain", host, hostPrefix)
+	}
+
 	if len(dnsNames) == 0 {
 		logger.WarningfCtx(ctx, "WorkerGateway: worker=%s (runtime=%s) produced no DNS SANs — private-ingress hostname verification against this worker will fail",
 			workerName, runtimeType)

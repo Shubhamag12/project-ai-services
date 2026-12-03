@@ -52,6 +52,18 @@ func WorkerNameFromCert(tlsDir string) (string, error) {
 	return workerNameFromCertPEM([]byte(certPEM))
 }
 
+// WorkerNameFromToken returns the worker name a bootstrap token starts with ("<name>.<uuid>").
+// It is how a first `worker join` learns its name before it has a certificate; the gateway still
+// uses the name it stored for the token.
+func WorkerNameFromToken(token string) (string, error) {
+	name, _, ok := strings.Cut(token, workerconstants.TokenNameSeparator)
+	if !ok || name == "" {
+		return "", fmt.Errorf("token does not carry a worker name; run 'catalog worker register' again for a new token")
+	}
+
+	return name, nil
+}
+
 // ResolveWorkerName returns the name this node is registered under in the
 // catalog by exec-ing into the running worker pod and reading the CN from its
 // mTLS certificate.

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	workerconstants "github.com/project-ai-services/ai-services/internal/pkg/worker/constants"
 )
 
 // tokenTTLHours is the validity window for single-use bootstrap tokens.
@@ -32,9 +33,10 @@ func NewTokenStore() *TokenStore {
 
 // IssueToken generates a new 24-hour single-use token bound to workerName and returns it.
 // The worker must present this exact token when calling Register; the name supplied in
-// the RegisterRequest is ignored — the name bound to the token is authoritative.
+// the RegisterRequest is ignored — the name bound to the token is authoritative. The token also
+// starts with the name ("<name>.<uuid>") so `worker join` can read it before it registers.
 func (ts *TokenStore) IssueToken(workerName string) string {
-	token := uuid.NewString()
+	token := workerName + workerconstants.TokenNameSeparator + uuid.NewString()
 	ts.mu.Lock()
 	ts.tokens[token] = &TokenRecord{
 		Token:      token,

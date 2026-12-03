@@ -27,7 +27,8 @@ const (
 	// workerNameMinLen is the minimum allowed length for a worker name after trimming whitespace.
 	workerNameMinLen = 3
 	// workerNameMaxLen is the maximum allowed length for a worker name after trimming whitespace.
-	workerNameMaxLen = 64
+	// The OpenShift Caddy Route subdomain is "<name>-caddy", which must fit a 63 character DNS label.
+	workerNameMaxLen = 57
 )
 
 var rfc1123LabelRegex = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?$`)
@@ -86,7 +87,7 @@ func (h *WorkerHandler) CreateWorker(c *gin.Context) { //nolint:cyclop,funlen //
 	// resolve to the same entry regardless of how it was registered.
 	req.WorkerName = strings.TrimSpace(req.WorkerName)
 	if len(req.WorkerName) < workerNameMinLen || len(req.WorkerName) > workerNameMaxLen {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "worker name must be between 3 and 64 characters"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "worker name must be between 3 and 57 characters"})
 
 		return
 	}

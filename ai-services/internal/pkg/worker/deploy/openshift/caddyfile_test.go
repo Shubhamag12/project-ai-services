@@ -50,7 +50,8 @@ func find(out map[string]string, suffix string) (string, bool) {
 func TestWorkerChartCaddy(t *testing.T) {
 	t.Run("a named worker renders the Caddyfile into the ConfigMap", func(t *testing.T) {
 		out := render(t, true, "worker/openshift", map[string]any{
-			"caddy": map[string]any{"enabled": true},
+			"caddy":  map[string]any{"enabled": true},
+			"worker": map[string]any{"name": "W1"},
 		})
 
 		cm, ok := find(out, "worker-caddy-configmap.yaml")
@@ -58,9 +59,10 @@ func TestWorkerChartCaddy(t *testing.T) {
 		assert.Contains(t, cm, "admin 0.0.0.0:2019")
 		assert.Contains(t, cm, "trusted_ca_cert_file /data/worker-tls/ca.crt")
 
-		// The cluster assigns the Route host: the chart must not set one.
+		// The cluster assigns the Route host from the worker's subdomain: the chart must not set one.
 		route, ok := find(out, "worker-caddy-route.yaml")
 		require.True(t, ok)
+		assert.Contains(t, route, "subdomain: w1-caddy", "the worker name keeps the host unique per worker")
 		assert.Contains(t, route, "termination: passthrough")
 		assert.NotRegexp(t, `(?m)^\s*host:`, route, "the cluster assigns the host")
 
@@ -155,6 +157,7 @@ func TestWorkerChartNetworkPolicy(t *testing.T) {
 			"enabled":       true,
 			"networkPolicy": map[string]any{"egressNamespaces": []any{"models"}},
 		},
+		"worker": map[string]any{"name": "w1"},
 	})
 
 	body, ok := find(out, "worker-caddy-networkpolicy.yaml")
@@ -203,7 +206,7 @@ func TestWorkerChartNetworkPolicy(t *testing.T) {
 }
 
 func TestWorkerChartDeployment(t *testing.T) {
-	out := render(t, true, "worker/openshift", map[string]any{"caddy": map[string]any{"enabled": true}})
+	out := render(t, true, "worker/openshift", map[string]any{"caddy": map[string]any{"enabled": true}, "worker": map[string]any{"name": "w1"}})
 
 	w, ok := find(out, "worker.yaml")
 	require.True(t, ok)

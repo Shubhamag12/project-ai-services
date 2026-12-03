@@ -227,7 +227,7 @@ func TestWorkerHandler_CreateWorker(t *testing.T) {
 				var resp map[string]string
 				err := json.Unmarshal(w.Body.Bytes(), &resp)
 				require.NoError(t, err)
-				assert.Contains(t, resp["error"], "worker name must be between 3 and 64 characters")
+				assert.Contains(t, resp["error"], "worker name must be between 3 and 57 characters")
 			},
 		},
 		{

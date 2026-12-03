@@ -852,6 +852,8 @@ func TestGateway_Register_OpenShiftClusterHost(t *testing.T) {
 		"catalog-api.ns.svc.cluster.local",
 		"Gateway-NS.Apps.CP.Example.com",
 		"caddy",
+		"caddy-ns.apps.worker.example.com", // not this worker's host: no "<name>-caddy." prefix
+		"w2-caddy.apps.worker.example.com", // another worker's host
 	} {
 		t.Run("rejects "+host, func(t *testing.T) {
 			_, err := register(t, host)
@@ -862,7 +864,7 @@ func TestGateway_Register_OpenShiftClusterHost(t *testing.T) {
 	}
 
 	t.Run("certifies a valid worker Route host", func(t *testing.T) {
-		resp, err := register(t, "Caddy-NS.Apps.Worker.Example.com")
+		resp, err := register(t, "W1-Caddy.Apps.Worker.Example.com")
 		if err != nil {
 			t.Fatalf("Register: %v", err)
 		}
@@ -873,7 +875,7 @@ func TestGateway_Register_OpenShiftClusterHost(t *testing.T) {
 			t.Fatalf("parse issued cert: %v", err)
 		}
 
-		if !slices.Equal(leaf.DNSNames, []string{"caddy-ns.apps.worker.example.com"}) {
+		if !slices.Equal(leaf.DNSNames, []string{"w1-caddy.apps.worker.example.com"}) {
 			t.Errorf("DNSNames = %v, want exactly the lower-cased worker host", leaf.DNSNames)
 		}
 	})

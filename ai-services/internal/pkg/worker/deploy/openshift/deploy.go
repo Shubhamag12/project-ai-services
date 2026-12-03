@@ -16,6 +16,7 @@ import (
 	runtimetypes "github.com/project-ai-services/ai-services/internal/pkg/runtime/types"
 	"github.com/project-ai-services/ai-services/internal/pkg/spinner"
 	helmutils "github.com/project-ai-services/ai-services/internal/pkg/utils/helm"
+	workercommon "github.com/project-ai-services/ai-services/internal/pkg/worker/common"
 	workerconstants "github.com/project-ai-services/ai-services/internal/pkg/worker/constants"
 	workeropenshift "github.com/project-ai-services/ai-services/internal/pkg/worker/uninstall/openshift"
 
@@ -88,7 +89,14 @@ func prepareValues(tp templates.Template, opts workertypes.OpenshiftWorkerOption
 	// `{{- if .Values.caddy.enabled }}`, where the string "false" is truthy; leaving it unset
 	// keeps the bool default (false) from values.yaml for the co-located local worker.
 	if opts.CaddyEnabled {
+		// The Route host is built from the worker name, which the token carries.
+		name, err := workercommon.WorkerNameFromToken(opts.Token)
+		if err != nil {
+			return nil, fmt.Errorf("worker join: %w", err)
+		}
+
 		argParams[workerconstants.ArgParamCaddyEnabled] = "true"
+		argParams[workerconstants.ArgParamWorkerName] = name
 	}
 
 	// Load values from chart with overrides

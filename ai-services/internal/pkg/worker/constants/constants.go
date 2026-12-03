@@ -101,10 +101,21 @@ const (
 	// ArgParamWorkerPodmanURI, and ArgParamWorkerAuthFile are template
 	// value-override keys used when deploying worker pods.
 	ArgParamWorkerToken       = "worker.token"
+	ArgParamWorkerName        = "worker.name"
 	ArgParamWorkerGatewayAddr = "worker.gatewayAddr"
 	ArgParamCaddyEnabled      = "caddy.enabled"
 	ArgParamWorkerPodmanURI   = "worker.podman.uri"
 	ArgParamWorkerAuthFile    = "worker.podman.authFileContent"
+
+	// TokenNameSeparator separates the worker name from the random part of a bootstrap token. A
+	// worker name is a DNS label, so it never contains it.
+	TokenNameSeparator = "."
+
+	// OpenShiftRouteSubdomainSuffix follows the worker name in the subdomain a remote worker's Caddy
+	// Route requests, so the cluster assigns <name>-caddy.<ingress domain>: unique per worker even
+	// when clusters share an ingress domain. The gateway requires the reported host to start with it.
+	// Keep it in step with templates/worker-caddy-route.yaml.
+	OpenShiftRouteSubdomainSuffix = "-caddy"
 
 	// WorkerGatewayName is the DNS name used by the catalog worker gateway route.
 	WorkerGatewayName = "catalog-worker-gateway"
