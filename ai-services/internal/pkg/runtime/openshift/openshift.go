@@ -594,7 +594,9 @@ func (kc *OpenshiftClient) CreateSecret(ctx context.Context, name string, data m
 	return nil
 }
 
-func (kc *OpenshiftClient) UpdateSecret(ctx context.Context, name, deploymentName string, data map[string][]byte) error {
+// MergeSecretData merges data into an existing Secret's keys. It does not restart anything, so it
+// suits workloads that mount the Secret as a volume and re-read it.
+func (kc *OpenshiftClient) MergeSecretData(ctx context.Context, name string, data map[string][]byte) error {
 	secretClient := kc.KubeClient.CoreV1().Secrets(kc.Namespace)
 
 	existing, err := secretClient.Get(ctx, name, metav1.GetOptions{})
@@ -609,6 +611,14 @@ func (kc *OpenshiftClient) UpdateSecret(ctx context.Context, name, deploymentNam
 	_, err = secretClient.Update(ctx, existing, metav1.UpdateOptions{})
 	if err != nil {
 		return fmt.Errorf("failed to update secret: %w", err)
+	}
+
+	return nil
+}
+
+func (kc *OpenshiftClient) UpdateSecret(ctx context.Context, name, deploymentName string, data map[string][]byte) error {
+	if err := kc.MergeSecretData(ctx, name, data); err != nil {
+		return err
 	}
 
 	if err := kc.rolloutRestartDeployment(ctx, deploymentName); err != nil {

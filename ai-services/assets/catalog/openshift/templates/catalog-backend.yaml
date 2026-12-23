@@ -83,16 +83,12 @@ spec:
             - apiserver
             - --port=8080
             - --admin-username=admin
-            - --admin-password-hash=$(ADMIN_PASSWORD)
+            # Re-read on every login, so `configure --reset-password` needs no restart.
+            - --admin-password-hash-file=/etc/secret/catalog-secret/admin-password
             - --runtime={{ .Values.backend.runtime }}
             - --namespace={{ .Release.Namespace }}
             - --workergateway-port={{ .Values.backend.workerGatewayPort }}
           env:
-            - name: ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: catalog-secret
-                  key: admin-password
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -162,6 +158,10 @@ spec:
               mountPath: /data/catalog-bundles
             - name: gateway-pki
               mountPath: /data/gateway-pki
+            # No subPath: the kubelet only refreshes secret files that are not subPath mounts.
+            - name: catalog-secret
+              mountPath: /etc/secret/catalog-secret
+              readOnly: true
           resources:
             requests:
               memory: "{{ .Values.backend.resources.requests.memory }}"
@@ -176,3 +176,6 @@ spec:
         - name: gateway-pki
           persistentVolumeClaim:
             claimName: gateway-pki
+        - name: catalog-secret
+          secret:
+            secretName: catalog-secret

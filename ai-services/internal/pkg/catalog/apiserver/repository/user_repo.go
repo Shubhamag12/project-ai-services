@@ -5,6 +5,8 @@ package repository
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
 	"sync"
 
 	"github.com/project-ai-services/ai-services/internal/pkg/catalog/apiserver/models"
@@ -31,6 +33,9 @@ type InMemoryUserRepo struct {
 	// never replace the admin or take over its ID or user name.
 	protectedIDs   map[string]struct{}
 	protectedNames map[string]struct{}
+	// adminHashFile, when set, is re-read on every lookup of a protected user so that a
+	// rotated password takes effect without restarting the server.
+	adminHashFile string
 }
 
 // NewInMemoryUserRepo returns an empty repository with no seeded users.
@@ -60,6 +65,34 @@ func NewInMemoryUserRepoWithAdminHash(id, username, name, passwordHash string) *
 	r.protectedNames[u.UserName] = struct{}{}
 
 	return r
+}
+
+// SetAdminHashFile makes the protected (bootstrap) users take their password hash from the
+// given file, read on every lookup. If the file cannot be read, the seeded hash is used.
+func (r *InMemoryUserRepo) SetAdminHashFile(path string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.adminHashFile = path
+}
+
+// withCurrentHash returns u, or a copy carrying the hash from adminHashFile when u is protected.
+// The caller must hold r.mu.
+func (r *InMemoryUserRepo) withCurrentHash(u *models.User) *models.User {
+	if r.adminHashFile == "" {
+		return u
+	}
+	if _, protected := r.protectedIDs[u.ID]; !protected {
+		return u
+	}
+	b, err := os.ReadFile(r.adminHashFile)
+	if err != nil {
+		return u
+	}
+	cp := *u
+	cp.PasswordHash = strings.TrimSpace(string(b))
+
+	return &cp
 }
 
 // Upsert inserts or replaces a user entry. Safe for concurrent use.
@@ -92,7 +125,7 @@ func (r *InMemoryUserRepo) GetByUserName(ctx context.Context, username string) (
 		return nil, ErrUserNotFound
 	}
 
-	return u, nil
+	return r.withCurrentHash(u), nil
 }
 
 // GetByID retrieves a user by their ID. It returns ErrUserNotFound if no user with the given ID exists.
@@ -104,5 +137,5 @@ func (r *InMemoryUserRepo) GetByID(ctx context.Context, id string) (*models.User
 		return nil, ErrUserNotFound
 	}
 
-	return u, nil
+	return r.withCurrentHash(u), nil
 }

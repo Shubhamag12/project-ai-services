@@ -131,10 +131,11 @@ func startBackgroundServices(
 // buildAPIServerOptions wires all service dependencies and returns the options
 // needed to start the API server. pool.Close() and the returned cleanup func
 // must be called by the caller.
-func buildAPIServerOptions(ctx context.Context, pool *pgxpool.Pool, secretKey, adminUser, adminPassHash string, accessTTL, refreshTTL time.Duration, workerGatewayPort int, manageiqURL string, manageiqInsecure bool, serviceTokenTTL, serviceCredentialTTL time.Duration) (apiserver.APIServerOptions, func(), error) {
+func buildAPIServerOptions(ctx context.Context, pool *pgxpool.Pool, secretKey, adminUser, adminPassHash, adminPassHashFile string, accessTTL, refreshTTL time.Duration, workerGatewayPort int, manageiqURL string, manageiqInsecure bool, serviceTokenTTL, serviceCredentialTTL time.Duration) (apiserver.APIServerOptions, func(), error) {
 	encryptionKey := os.Getenv(constants.DBEncryptionKeyEnv)
 
 	userRepo := apirepository.NewInMemoryUserRepoWithAdminHash(bootstrapAdminID, adminUser, "Admin", adminPassHash)
+	userRepo.SetAdminHashFile(adminPassHashFile)
 	tokenBlacklistRepo := repository.NewTokenBlacklistRepository(pool)
 	blacklist := apirepository.NewDBTokenBlacklist(tokenBlacklistRepo)
 
@@ -244,7 +245,7 @@ func newAuthService(
 }
 
 // runAPIServer initializes and starts the API server with the provided configuration.
-func runAPIServer(port int, accessTTL, refreshTTL time.Duration, adminUser, adminPassHash string, workerGatewayPort int, manageiqURL string, manageiqInsecure bool, serviceTokenTTL, serviceCredentialTTL time.Duration) error {
+func runAPIServer(port int, accessTTL, refreshTTL time.Duration, adminUser, adminPassHash, adminPassHashFile string, workerGatewayPort int, manageiqURL string, manageiqInsecure bool, serviceTokenTTL, serviceCredentialTTL time.Duration) error {
 	if err := auth.ValidateServiceTokenTTL(serviceTokenTTL); err != nil {
 		return err
 	}
@@ -275,7 +276,7 @@ func runAPIServer(port int, accessTTL, refreshTTL time.Duration, adminUser, admi
 	defer pool.Close()
 	logger.Infoln("Connected to database successfully")
 
-	opts, cleanup, err := buildAPIServerOptions(ctx, pool, secretKey, adminUser, adminPassHash, accessTTL, refreshTTL, workerGatewayPort, manageiqURL, manageiqInsecure, serviceTokenTTL, serviceCredentialTTL)
+	opts, cleanup, err := buildAPIServerOptions(ctx, pool, secretKey, adminUser, adminPassHash, adminPassHashFile, accessTTL, refreshTTL, workerGatewayPort, manageiqURL, manageiqInsecure, serviceTokenTTL, serviceCredentialTTL)
 	if err != nil {
 		return err
 	}
@@ -294,6 +295,7 @@ func NewAPIServerCmd() *cobra.Command {
 		defaultRefreshTokenTTL = time.Hour * 24 * 1
 		adminUserName          string
 		adminPasswordHash      string
+		adminPasswordHashFile  string
 		manageiqURL            string
 		manageiqInsecure       bool
 		runtimeType            string
@@ -328,7 +330,7 @@ Note:
 			return common.InitAndValidateRuntimeWithPlatformCheck(runtimeType)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runAPIServer(port, defaultAccessTokenTTL, defaultRefreshTokenTTL, adminUserName, adminPasswordHash, workerGatewayPort, manageiqURL, manageiqInsecure, serviceTokenTTL, serviceCredentialTTL)
+			return runAPIServer(port, defaultAccessTokenTTL, defaultRefreshTokenTTL, adminUserName, adminPasswordHash, adminPasswordHashFile, workerGatewayPort, manageiqURL, manageiqInsecure, serviceTokenTTL, serviceCredentialTTL)
 		},
 	}
 
@@ -339,6 +341,7 @@ Note:
 	apiserverCmd.Flags().DurationVar(&serviceCredentialTTL, "service-credential-ttl", serviceCredentialTTL, "Lifetime of the per-deployment credential that a service such as chat trades for service tokens")
 	apiserverCmd.Flags().StringVar(&adminUserName, "admin-username", "admin", "Username for the default admin user")
 	apiserverCmd.Flags().StringVar(&adminPasswordHash, "admin-password-hash", "", "Precomputed hash of the password for the default admin user")
+	apiserverCmd.Flags().StringVar(&adminPasswordHashFile, "admin-password-hash-file", "", "File holding the password hash of the default admin user, re-read on every login so a rotated password applies without a restart")
 	apiserverCmd.Flags().IntVar(&workerGatewayPort, "workergateway-port", workerConstants.WorkerGatewayPort, "Port for the gRPC worker gateway (always active, default 9191)")
 	apiserverCmd.Flags().StringVar(&manageiqURL, "manageiq-url", "", "ManageIQ base URL for AuthN/AuthZ, e.g. https://9.20.202.144:8443")
 	apiserverCmd.Flags().BoolVar(&manageiqInsecure, "manageiq-insecure-tls", false, "Skip TLS verification for ManageIQ (self-signed certs)")

@@ -6,7 +6,6 @@ import (
 
 	"github.com/project-ai-services/ai-services/internal/pkg/catalog/catalogns"
 	clicommon "github.com/project-ai-services/ai-services/internal/pkg/catalog/cli/common"
-	cliutils "github.com/project-ai-services/ai-services/internal/pkg/catalog/cli/configure/utils"
 	catalogConstants "github.com/project-ai-services/ai-services/internal/pkg/catalog/constants"
 	catalogUtils "github.com/project-ai-services/ai-services/internal/pkg/catalog/utils"
 	"github.com/project-ai-services/ai-services/internal/pkg/helm"
@@ -26,11 +25,6 @@ func ResetCatalogPassword(ctx context.Context) error {
 
 	// Check if the catalog release exists
 	if installed, err := clicommon.IsCatalogInstalled(ctx, helmClient, catalog, namespace); err != nil || !installed {
-		return err
-	}
-
-	// Confirm to start password reset process
-	if confirmed, err := cliutils.ConfirmCatalogReset("password"); err != nil || !confirmed {
 		return err
 	}
 
@@ -54,8 +48,8 @@ func ResetCatalogPassword(ctx context.Context) error {
 	s := spinner.New("Reset catalog admin password...")
 	s.Start(ctx)
 
-	// Update catalog admin password in secret
-	if err := rt.UpdateSecret(ctx, catalogConstants.CatalogSecretName, catalogConstants.CatalogDeploymentName, passwordSecretData); err != nil {
+	// The catalog mounts the secret as a volume and re-reads it, so no restart is needed.
+	if err := rt.MergeSecretData(ctx, catalogConstants.CatalogSecretName, passwordSecretData); err != nil {
 		s.Fail("Password reset failed.")
 
 		return fmt.Errorf("failed to reset catalog password: %w", err)
